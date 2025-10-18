@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wines of Mexico: An Interactive Guide</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Terracotta & Agave -->
+    <!-- Application Structure Plan: The application uses a thematic, map-driven structure to prioritize user-led exploration over a linear report format. The core design centers on an interactive map of Mexico's wine regions. Clicking a region acts as a global filter, dynamically updating all subsequent content sections—including terroir data, grape variety charts, and winemaking specifics. This architecture was chosen for its intuitiveness; it allows users to instantly compare regions and dive deep into the data that interests them most, fostering a more engaging and efficient learning experience than a static, paginated report. The flow is: Land -> Explore Map -> Select Region -> View Filtered Data -> Explore National Context. -->
+    <!-- Visualization & Content Choices: Report Info -> Goal -> Viz/Presentation Method -> Interaction -> Justification. 1. Regional Overview -> Navigate/Filter -> Interactive Map (HTML/CSS) -> Click to update all content -> Intuitive primary control for the SPA. 2. Climate Data -> Compare/Analyze -> Line/Bar Combo Chart (Chart.js) -> Updates on region select -> Clearly shows temperature and precipitation patterns. 3. Grape Varieties -> Inform/Compare -> Horizontal Bar Chart (Chart.js) -> Updates on region select -> Easy comparison of varietal importance. 4. Soil Profiles -> Organize/Inform -> Diagram (HTML/Tailwind) -> Updates with regional data -> Visual representation without using SVG. 5. Vintage Quality -> Compare/Filter -> Interactive Grid (HTML/JS) -> Click buttons to filter by rating -> Allows users to quickly identify top-rated or challenging years. All choices are designed to be interactive and avoid static formats, directly supporting the application's exploratory structure. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #FDFBF7;
+            color: #3a3a3a;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 700px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 320px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 400px;
+            }
+        }
+        .nav-link {
+            transition: color 0.3s, border-bottom-color 0.3s;
+            border-bottom: 2px solid transparent;
+        }
+        .nav-link:hover, .nav-link.active {
+            color: #E2725B;
+            border-bottom-color: #E2725B;
+        }
+        .region-tab {
+            transition: all 0.3s;
+        }
+        .region-tab.active {
+            background-color: #4A5D4E;
+            color: #FDFBF7;
+        }
+        .vintage-btn.active {
+            background-color: #4A5D4E;
+            color: #FDFBF7;
+            transform: scale(1.05);
+        }
+        .map-region {
+            transition: all 0.3s ease-in-out;
+            cursor: pointer;
+        }
+        .map-region:hover {
+            transform: translateY(-5px);
+            filter: brightness(1.1);
+        }
+        .map-region.active {
+            border: 4px solid #E2725B;
+            box-shadow: 0 0 15px rgba(226, 114, 91, 0.7);
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <header class="bg-white/80 backdrop-blur-lg sticky top-0 z-50 shadow-sm">
+        <nav class="container mx-auto px-6 py-4 flex justify-between items-center">
+            <h1 class="text-2xl md:text-3xl font-bold text-[#4A5D4E]">Wines of Mexico</h1>
+            <div class="hidden md:flex space-x-8">
+                <a href="#map" class="nav-link text-lg font-semibold pb-1">Map</a>
+                <a href="#regions" class="nav-link text-lg font-semibold pb-1">Regions</a>
+                <a href="#overview" class="nav-link text-lg font-semibold pb-1">Overview</a>
+                <a href="#glossary" class="nav-link text-lg font-semibold pb-1">Glossary</a>
+            </div>
+            <button id="mobile-menu-button" class="md:hidden text-2xl">☰</button>
+        </nav>
+        <div id="mobile-menu" class="hidden md:hidden bg-white/90">
+            <a href="#map" class="block text-center py-2 text-lg font-semibold text-[#4A5D4E]">Map</a>
+            <a href="#regions" class="block text-center py-2 text-lg font-semibold text-[#4A5D4E]">Regions</a>
+            <a href="#overview" class="block text-center py-2 text-lg font-semibold text-[#4A5D4E]">Overview</a>
+            <a href="#glossary" class="block text-center py-2 text-lg font-semibold text-[#4A5D4E]">Glossary</a>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-4 sm:px-6 py-8 md:py-12">
+
+        <section id="map" class="text-center mb-16 scroll-mt-24">
+            <h2 class="text-3xl md:text-4xl font-bold text-[#4A5D4E] mb-4">Explore the Wine Regions</h2>
+            <p class="max-w-3xl mx-auto text-lg text-gray-600 mb-8">
+                Viticulture in Mexico is a story of resilience and rebirth. From the first vines planted in the 16th century to the modern quality revolution, the country has cultivated a unique wine identity. Click on a map region to discover its terroir, grapes, and traditions.
+            </p>
+            <div class="relative w-full max-w-4xl mx-auto aspect-[4/3] bg-gray-100 rounded-lg shadow-lg p-4" style="background-image: url('https://placehold.co/1200x900/FDFBF7/4A5D4E?text=Mexico'); background-size: contain; background-position: center; background-repeat: no-repeat;">
+                <div id="baja_california" data-region="baja_california" class="map-region active absolute w-1/6 h-1/5 bg-[#D4B483]/80 rounded-lg flex items-center justify-center text-center font-bold text-white p-2" style="top: 10%; left: 5%;">Baja California</div>
+                <div id="north" data-region="north" class="map-region absolute w-1/4 h-1/6 bg-[#4A5D4E]/80 rounded-lg flex items-center justify-center text-center font-bold text-white p-2" style="top: 25%; left: 20%;">North</div>
+                <div id="bajio" data-region="bajio" class="map-region absolute w-1/5 h-1/6 bg-[#E2725B]/80 rounded-lg flex items-center justify-center text-center font-bold text-white p-2" style="top: 55%; left: 40%;">Bajío</div>
+                <div id="pacific" data-region="pacific" class="map-region absolute w-1/6 h-1/4 bg-[#D4B483]/80 rounded-lg flex items-center justify-center text-center font-bold text-white p-2" style="top: 40%; left: 15%;">Pacific Coast</div>
+                <div id="central" data-region="central" class="map-region absolute w-1/4 h-1/6 bg-[#4A5D4E]/80 rounded-lg flex items-center justify-center text-center font-bold text-white p-2" style="top: 65%; left: 50%;">Central</div>
+            </div>
+        </section>
+
+        <section id="regions" class="scroll-mt-24">
+            <div class="bg-white rounded-xl shadow-lg p-6 md:p-8">
+                <h2 class="text-3xl md:text-4xl font-bold text-[#4A5D4E] mb-2">Region: <span id="region-title" class="text-[#E2725B]">Baja California</span></h2>
+                <p id="region-intro" class="text-lg text-gray-600 mb-8">This section updates dynamically when you select a region on the map. Explore the tabs to learn about the terroir, grapes, and wine styles that define each production zone.</p>
+                
+                <div class="flex flex-wrap gap-2 border-b-2 border-gray-200 mb-6">
+                    <button class="region-tab active py-2 px-4 rounded-t-lg font-semibold" data-tab="overview_tab">Overview</button>
+                    <button class="region-tab py-2 px-4 rounded-t-lg font-semibold" data-tab="terroir">Terroir</button>
+                    <button class="region-tab py-2 px-4 rounded-t-lg font-semibold" data-tab="grapes">Grapes</button>
+                    <button class="region-tab py-2 px-4 rounded-t-lg font-semibold" data-tab="styles">Styles</button>
+                </div>
+
+                <div id="tab-content">
+                    <div id="overview_tab-content" class="tab-pane active">
+                        <div class="grid md:grid-cols-2 gap-8 items-center">
+                            <div>
+                                <h3 class="text-2xl font-bold text-[#4A5D4E] mb-3">General Overview</h3>
+                                <p id="overview-text" class="text-gray-700 leading-relaxed"></p>
+                            </div>
+                            <div class="grid grid-cols-2 gap-4 text-center">
+                                <div class="bg-gray-50 p-4 rounded-lg">
+                                    <div class="text-4xl font-bold text-[#E2725B]" id="stats-hectares"></div>
+                                    <div class="text-gray-500 font-semibold">Hectares</div>
+                                </div>
+                                <div class="bg-gray-50 p-4 rounded-lg">
+                                    <div class="text-4xl font-bold text-[#E2725B]" id="stats-production"></div>
+                                    <div class="text-gray-500 font-semibold">% National Prod.</div>
+                                </div>
+                                <div class="bg-gray-50 p-4 rounded-lg col-span-2">
+                                    <div class="text-2xl font-bold text-[#4A5D4E]" id="stats-top-grape"></div>
+                                    <div class="text-gray-500 font-semibold">Main Grape</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="terroir-content" class="tab-pane hidden">
+                        <div class="grid lg:grid-cols-2 gap-8">
+                            <div>
+                                <h3 class="text-2xl font-bold text-[#4A5D4E] mb-3">Climate and Soils</h3>
+                                <p id="terroir-text" class="text-gray-700 mb-4 leading-relaxed"></p>
+                                <div id="soil-diagram" class="border-2 border-gray-200 rounded-lg p-4">
+                                    <h4 class="font-bold text-center mb-2">Typical Soil Profile</h4>
+                                </div>
+                            </div>
+                            <div>
+                                <h4 class="text-xl font-semibold text-center text-[#4A5D4E] mb-2">Climate Data (30-year average)</h4>
+                                <div class="chart-container">
+                                    <canvas id="climateChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div id="grapes-content" class="tab-pane hidden">
+                        <div class="grid lg:grid-cols-2 gap-8 items-center">
+                            <div>
+                                <h3 class="text-2xl font-bold text-[#4A5D4E] mb-3">Grape Varieties</h3>
+                                <p id="grapes-text" class="text-gray-700 leading-relaxed"></p>
+                            </div>
+                            <div>
+                                <h4 class="text-xl font-semibold text-center text-[#4A5D4E] mb-2">Distribution of Main Varieties</h4>
+                                <div class="chart-container">
+                                    <canvas id="grapesChart"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="styles-content" class="tab-pane hidden">
+                        <h3 class="text-2xl font-bold text-[#4A5D4E] mb-3">Wine Styles and Regulations</h3>
+                        <div id="styles-text" class="prose max-w-none text-gray-700 leading-relaxed"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="overview" class="mt-16 scroll-mt-24">
+            <h2 class="text-3xl md:text-4xl font-bold text-center text-[#4A5D4E] mb-4">National Overview</h2>
+            <p class="max-w-3xl mx-auto text-lg text-center text-gray-600 mb-12">
+                At a national level, the Mexican wine industry shows fascinating diversity. From the most planted grape varieties to the character of each vintage, this section offers a broad view of the country's viticultural landscape.
+            </p>
+
+            <div class="grid lg:grid-cols-5 gap-8">
+                <div class="lg:col-span-2 bg-white rounded-xl shadow-lg p-6">
+                    <h3 class="text-2xl font-bold text-[#4A5D4E] text-center mb-4">Grapes in Mexico</h3>
+                    <div class="chart-container h-80">
+                        <canvas id="nationalGrapesChart"></canvas>
+                    </div>
+                    <p class="text-center text-gray-600 mt-4">Percentage distribution of the main grape varieties planted nationwide.</p>
+                </div>
+                <div class="lg:col-span-3 bg-white rounded-xl shadow-lg p-6">
+                    <h3 class="text-2xl font-bold text-[#4A5D4E] mb-4">Vintage Guide (2005-2024)</h3>
+                    <div class="flex flex-wrap gap-2 mb-4">
+                        <button class="vintage-btn vintage-filter px-3 py-1 rounded-full text-sm font-semibold border-2 border-gray-300 transition-transform duration-200" data-filter="all">All</button>
+                        <button class="vintage-btn vintage-filter px-3 py-1 rounded-full text-sm font-semibold border-2 border-blue-400" data-filter="Excellent">Excellent</button>
+                        <button class="vintage-btn vintage-filter px-3 py-1 rounded-full text-sm font-semibold border-2 border-green-400" data-filter="Good">Good</button>
+                        <button class="vintage-btn vintage-filter px-3 py-1 rounded-full text-sm font-semibold border-2 border-yellow-400" data-filter="Fair">Fair</button>
+                        <button class="vintage-btn vintage-filter px-3 py-1 rounded-full text-sm font-semibold border-2 border-red-400" data-filter="Poor">Poor</button>
+                    </div>
+                    <div id="vintage-grid" class="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-7 gap-2 text-center">
+                    </div>
+                    <div id="vintage-details" class="mt-4 p-4 bg-gray-50 rounded-lg min-h-[100px]">
+                        <h4 id="vintage-detail-title" class="font-bold text-lg text-[#4A5D4E]">Select a year</h4>
+                        <p id="vintage-detail-text" class="text-gray-700"></p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="glossary" class="mt-16 scroll-mt-24">
+            <h2 class="text-3xl md:text-4xl font-bold text-center text-[#4A5D4E] mb-12">Glossary & Producers</h2>
+            <div class="grid md:grid-cols-2 gap-8">
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <h3 class="text-2xl font-bold text-[#4A5D4E] mb-4">Mexican Wine Lexicon</h3>
+                    <dl id="lexicon-list">
+                    </dl>
+                </div>
+                <div class="bg-white rounded-xl shadow-lg p-6">
+                    <h3 class="text-2xl font-bold text-[#4A5D4E] mb-4">Notable Producers</h3>
+                    <div id="producers-list">
+                        <div class="mb-6">
+                            <h4 class="text-xl font-semibold text-[#E2725B] border-b-2 border-[#E2725B] pb-1 mb-3">Iconic Producers</h4>
+                            <ul id="producers-iconic" class="list-disc list-inside text-gray-700 space-y-1"></ul>
+                        </div>
+                        <div class="mb-6">
+                            <h4 class="text-xl font-semibold text-[#4A5D4E] border-b-2 border-[#4A5D4E] pb-1 mb-3">Value Champions</h4>
+                            <ul id="producers-value" class="list-disc list-inside text-gray-700 space-y-1"></ul>
+                        </div>
+                        <div>
+                            <h4 class="text-xl font-semibold text-[#D4B483] border-b-2 border-[#D4B483] pb-1 mb-3">Rising Stars</h4>
+                            <ul id="producers-rising" class="list-disc list-inside text-gray-700 space-y-1"></ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-[#4A5D4E] mt-16 text-white">
+        <div class="container mx-auto px-6 py-8 text-center">
+            <p class="font-semibold text-lg">Wines of Mexico: An Interactive Guide</p>
+            <p class="mt-2 text-gray-300">Data and analysis based on industry information and the Mexican Wine Council. <br> Created for educational and exploratory purposes.</p>
+        </div>
+    </footer>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+
+    const wineData = {
+        baja_california: {
+            title: "Baja California",
+            intro: "The heart of Mexican viticulture, responsible for nearly 75% of national production. Its valleys, like Guadalupe, Ojos Negros, and San Vicente, enjoy a maritime influence that moderates the desert climate.",
+            overview: "With a Mediterranean climate thanks to Pacific breezes, Baja California is ideal for a wide range of varieties. The 'modern wine revolution' in Mexico began here in the 1980s, driven by visionary winemakers and new wineries.",
+            stats: { hectares: "4,000+", production: "~75%", top_grape: "Cabernet S." },
+            terroir: {
+                text: "The climate is semi-arid Mediterranean. The cold California Current generates morning fogs that cool the vines. Soils are predominantly granitic and sandy (alluvial), poor in organic matter with excellent drainage, which stresses the vine and concentrates grape flavors. Main risk: water scarcity.",
+                soils: [
+                    { name: "Topsoil", type: "Silty sand", color: "#D4B483" },
+                    { name: "Subsoil", type: "Decomposed granite", color: "#a1887f" },
+                    { name: "Bedrock", type: "Granite", color: "#795548" }
+                ],
+                climate: { labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], temps: [14, 15, 16, 18, 20, 22, 25, 26, 24, 21, 17, 14], precip: [50, 45, 40, 20, 5, 2, 0, 1, 5, 15, 30, 45] }
+            },
+            grapes: {
+                text: "Over 80 varieties are grown, but reds dominate. Cabernet Sauvignon is king, followed by Merlot, Tempranillo, and Nebbiolo, which has found a unique expression here. For whites, Chardonnay, Sauvignon Blanc, and Chenin Blanc are most important.",
+                distribution: { labels: ["Cabernet S.", "Nebbiolo", "Tempranillo", "Merlot", "Chenin Blanc"], data: [35, 20, 15, 12, 8] }
+            },
+            styles: `<h4>Red Wines</h4><p>Reds are typically concentrated, full-bodied, with ripe tannins and notes of black fruit. Baja's Nebbiolo is notably different from Piedmont's, with more tannic structure and earthy notes.</p><h4>White Wines</h4><p>Whites are fresh and aromatic, often unoaked to preserve acidity. Field blends (mixtures of white grapes) are a local specialty.</p><h4>Regulations</h4><p>There is no formal D.O. system like in Europe. Regulations are dictated by the Official Mexican Standard (NOM), which sets standards for labeling and minimum alcohol content (12% for table wines).</p>`
+        },
+        north: {
+            title: "North (Coahuila & Chihuahua)",
+            intro: "This region, mainly the Parras Valley in Coahuila, is the oldest in the Americas. Casa Madero, founded in 1597, is still in operation. The climate is continental desert, with extreme altitude being key to quality.",
+            overview: "The altitude (up to 2,200 meters in Chihuahua) provides a large diurnal range, crucial for developing acidity and aromatic complexity in a warm climate. Irrigation, from aquifers and rivers, is essential for vineyard survival.",
+            stats: { hectares: "~1,000", production: "~12%", top_grape: "Cabernet S." },
+            terroir: {
+                text: "Continental desert climate with very hot summers and cold winters. Altitude is the moderating factor. Soils are calcareous and clayey, with good water retention, which is beneficial in this dry climate. Risks: late frosts and hail.",
+                soils: [
+                    { name: "Topsoil", type: "Calcareous clay", color: "#e0e0e0" },
+                    { name: "Subsoil", type: "Limestone", color: "#bdbdbd" },
+                    { name: "Bedrock", type: "Sedimentary", color: "#757575" }
+                ],
+                climate: { labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], temps: [11, 13, 17, 21, 25, 28, 29, 28, 25, 20, 15, 12], precip: [15, 10, 5, 10, 25, 40, 50, 55, 35, 20, 10, 10] }
+            },
+            grapes: {
+                text: "Adapted to the heat, red varieties like Cabernet Sauvignon, Merlot, and Shiraz thrive. For whites, Chardonnay and Semillon are common. Grapes for brandy production are also grown.",
+                distribution: { labels: ["Cabernet S.", "Merlot", "Shiraz", "Chardonnay", "Semillon"], data: [40, 25, 15, 10, 5] }
+            },
+            styles: `<h4>Red Wines</h4><p>Powerful and fruity, with good structure and often notes of sweet spice from barrel aging. High-altitude desert wines have their own identity.</p><h4>White Wines</h4><p>Full-bodied with notes of ripe tropical fruit. Acidity, preserved by the altitude, gives them balance.</p><h4>Brandy</h4><p>Coahuila is also a major producer of high-quality brandy, a tradition dating back to colonial times.</p>`
+        },
+        bajio: {
+            title: "Bajío (Querétaro, Gto., Ags.)",
+            intro: "Known as the 'Cradle of Independence,' this central highland region is gaining fame, especially for its sparkling wines. The altitude (1,800-2,000m) is fundamental to its success.",
+            overview: "The Bajío is the new epicenter of innovation in Mexican viticulture. The semi-arid temperate climate and clay-limestone soils are ideal for short-cycle varieties and for grapes destined for sparkling wine base.",
+            stats: { hectares: "~500", production: "~8%", top_grape: "Macabeo" },
+            terroir: {
+                text: "Temperate semi-arid climate with rainy summers. Altitude moderates temperatures and ensures cool nights. The soils are a mix of clay, silt, and limestone, which retain moisture from summer rains. Risks: harvest rains and frost.",
+                soils: [
+                    { name: "Topsoil", type: "Silty clay", color: "#bcaaa4" },
+                    { name: "Subsoil", type: "Tepetate (volcanic hardpan)", color: "#8d6e63" },
+                    { name: "Bedrock", type: "Volcanic", color: "#5d4037" }
+                ],
+                climate: { labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], temps: [13, 15, 18, 21, 23, 22, 21, 21, 20, 18, 16, 14], precip: [10, 8, 10, 15, 40, 120, 180, 170, 130, 40, 12, 8] }
+            },
+            grapes: {
+                text: "Grapes for sparkling wines like Macabeo, Xarel-lo, and Parellada lead the way, along with Chardonnay and Pinot Noir. For reds, Tempranillo, Cabernet Franc, and Malbec are adapting well, producing medium-bodied wines.",
+                distribution: { labels: ["Macabeo", "Tempranillo", "Cab. Franc", "Malbec", "Chardonnay"], data: [30, 20, 18, 15, 12] }
+            },
+            styles: `<h4>Sparkling Wines</h4><p>The region's star product. Produced by the traditional method, they are fresh, with good acidity and complexity. Querétaro is the national leader in this category.</p><h4>Red Wines</h4><p>Lighter than those from the north, with notes of red fruit, spices, and vibrant acidity. Cabernet Franc shows great potential.</p><h4>Art, Cheese, and Wine Route</h4><p>Enotourism is a fundamental pillar, with a well-established route that attracts thousands of visitors each year.</p>`
+        },
+        pacific: {
+            title: "Pacific Coast",
+            intro: "An emerging and experimental region. Vintners are exploring new altitudes and microclimates in states like Jalisco and Michoacán, pushing the boundaries of tropical viticulture.",
+            overview: "Viticulture here is a challenge due to high humidity and rainfall. The key is altitude and selecting sites with good drainage and ventilation. Growers are testing resistant varieties and innovative vineyard management techniques.",
+            stats: { hectares: "<100", production: "<1%", top_grape: "Syrah" },
+            terroir: {
+                text: "Subtropical high-altitude climate. High precipitation is the main challenge, increasing the risk of fungal diseases. Soils are mainly volcanic, rich in minerals, and well-drained. Experimentation is constant.",
+                soils: [
+                    { name: "Topsoil", type: "Volcanic silt", color: "#616161" },
+                    { name: "Subsoil", type: "Andosol", color: "#424242" },
+                    { name: "Bedrock", type: "Basalt", color: "#212121" }
+                ],
+                climate: { labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], temps: [19, 20, 22, 24, 25, 23, 22, 22, 22, 21, 20, 19], precip: [20, 10, 5, 10, 50, 200, 250, 240, 210, 80, 20, 15] }
+            },
+            grapes: {
+                text: "Experiments are being conducted with varieties that better withstand humidity, such as Syrah, Grenache, and Mourvèdre. Hybrid and local varieties like Salvador are also being tested.",
+                distribution: { labels: ["Syrah", "Grenache", "Mourvèdre", "Salvador", "Other"], data: [35, 25, 20, 10, 10] }
+            },
+            styles: `<h4>'Tropical' Wines</h4><p>The wines are unique, often with exotic flavor profiles and a pronounced minerality from the volcanic soils. Production is limited and very artisanal. They represent the new frontier of Mexican wine.</p><h4>Double Harvest</h4><p>Some producers experiment with two prunings and two harvests per year, an unusual practice adapted to local conditions.</p>`
+        },
+        central: {
+            title: "Central (Zacatecas)",
+            intro: "Zacatecas is one of the highest and coldest regions in Mexico. Its viticulture has historically focused on table grapes and brandy, but its potential for quality wines is being rediscovered.",
+            overview: "With vineyards over 2,300 meters, ripening is slow and prolonged, resulting in wines with exceptional acidity and great aging potential. The region is known for its soils rich in silver and other minerals.",
+            stats: { hectares: "~200", production: "<4%", top_grape: "Malbec" },
+            terroir: {
+                text: "Dry continental, high-altitude climate. The daily temperature range can exceed 20°C. Soils are iron-rich clay, high in minerals, over a subsoil of sedimentary rocks. Main risk: spring and autumn frosts.",
+                soils: [
+                    { name: "Topsoil", type: "Ferrous clay", color: "#bf360c" },
+                    { name: "Subsoil", type: "Conglomerate", color: "#9e9e9e" },
+                    { name: "Bedrock", type: "Metamorphic", color: "#607d8b" }
+                ],
+                climate: { labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], temps: [10, 12, 15, 18, 21, 23, 22, 21, 20, 17, 14, 11], precip: [15, 10, 5, 8, 20, 80, 150, 140, 90, 30, 10, 12] }
+            },
+            grapes: {
+                text: "Varieties that benefit from a long ripening cycle like Malbec, Cabernet Sauvignon, and Syrah show excellent results. For whites, Verdejo is adapting very well.",
+                distribution: { labels: ["Malbec", "Cabernet S.", "Syrah", "Verdejo", "Tempranillo"], data: [30, 25, 20, 15, 10] }
+            },
+            styles: `<h4>Extreme Altitude Wines</h4><p>The reds are elegant, with marked acidity, fine tannins, and great aromatic complexity (fruit, flowers, minerals). The whites are vibrant and long-lived. These wines transparently reflect the minerality of their soils.</p><h4>Aging Potential</h4><p>The natural acid structure of these wines gives them excellent potential for aging in the bottle.</p>`
+        }
+    };
+    
+    const vintages = [
+        { year: 2024, rating: "Good", notes: "A balanced year with timely rains. Fresh and aromatic wines." },
+        { year: 2023, rating: "Excellent", notes: "Exceptional harvest. Slow and complete ripening. Great aging potential." },
+        { year: 2022, rating: "Good", notes: "A bit warmer than usual, ripe fruit and soft tannins." },
+        { year: 2021, rating: "Fair", notes: "Spring frosts in some areas. Reduced harvest but good quality." },
+        { year: 2020, rating: "Excellent", notes: "Dry and sunny year. Concentrated and powerful wines." },
+        { year: 2019, rating: "Good", notes: "Classic and balanced. Elegant wines with good acidity." },
+        { year: 2018, rating: "Fair", notes: "Summer with some heatwaves. Wines with high alcohol content." },
+        { year: 2017, rating: "Good", notes: "Drought year, small and concentrated grapes. Powerful reds." },
+        { year: 2016, rating: "Excellent", notes: "Perfect conditions throughout the cycle. Complex and balanced wines." },
+        { year: 2015, rating: "Poor", notes: "Very difficult year, with harvest rains and sanitary issues." },
+        { year: 2014, rating: "Good", notes: "A good year, with wines showing fruit and structure." },
+        { year: 2013, rating: "Excellent", notes: "One of the best vintages of the decade. Complete and long-lived wines." },
+        { year: 2012, rating: "Good", notes: "Warm year, generous wines for earlier consumption." },
+        { year: 2011, rating: "Fair", notes: "Climatic challenges, especially in the north. Strict selection needed." },
+        { year: 2010, rating: "Good", notes: "Return to normalcy after a warm 2009. Fresh wines." },
+        { year: 2009, rating: "Fair", notes: "Very hot year. Powerful wines but sometimes lacking acidity." },
+        { year: 2008, rating: "Good", notes: "Classic vintage with wines very representative of their regions." },
+        { year: 2007, rating: "Excellent", notes: "Great vintage, with wines that have aged beautifully." },
+        { year: 2006, rating: "Poor", notes: "Spring frosts and an irregular summer affected quality." },
+        { year: 2005, rating: "Good", notes: "A solid year that produced reliable and pleasant wines." },
+    ];
+
+    const lexicon = {
+        "NOM (Official Mexican Standard)": "Government standard that regulates the labeling, alcohol content, and additives allowed in Mexican wine.",
+        "Terroir": "A French term that encompasses all the natural factors (climate, soil, topography) that influence the character of a wine.",
+        "Diurnal Range": "The temperature difference between day and night. It is crucial for slow grape ripening and the preservation of acidity.",
+        "Altitude Wine": "Wine produced from vineyards located at high elevation (generally >1,500m), characterized by high acidity and intense aromas.",
+        "Desert Viticulture": "The practice of growing vines in arid climates, which depends entirely on irrigation. It results in very concentrated grapes."
+    };
+    
+    const producers = {
+        iconic: ["Casa Madero (Parras, Coahuila)", "Monte Xanic (Guadalupe Valley, B.C.)", "Santo Tomás (Santo Tomás Valley, B.C.)"],
+        value: ["L.A. Cetto (Guadalupe Valley, B.C.)", "Freixenet México (Ezequiel Montes, Qro.)", "El Cielo (Guadalupe Valley, B.C.)"],
+        rising: ["Bruma (Guadalupe Valley, B.C.)", "Cava Quintanilla (San Luis Potosí)", "Vinaltura (Colón, Qro.)"]
+    };
+
+    let activeRegion = 'baja_california';
+    let climateChart, grapesChart, nationalGrapesChart;
+
+    const ratingColors = {
+        'Excellent': 'bg-blue-500 text-white',
+        'Good': 'bg-green-500 text-white',
+        'Fair': 'bg-yellow-500 text-black',
+        'Poor': 'bg-red-500 text-white',
+    };
+
+    function updateRegionContent(regionId) {
+        const data = wineData[regionId];
+
+        document.getElementById('region-title').textContent = data.title;
+        document.getElementById('region-intro').textContent = data.intro;
+        
+        document.getElementById('overview-text').textContent = data.overview;
+        document.getElementById('stats-hectares').textContent = data.stats.hectares;
+        document.getElementById('stats-production').textContent = data.stats.production;
+        document.getElementById('stats-top-grape').textContent = data.stats.top_grape;
+        
+        document.getElementById('terroir-text').textContent = data.terroir.text;
+        const soilDiagram = document.getElementById('soil-diagram');
+        soilDiagram.innerHTML = '<h4 class="font-bold text-center mb-2">Typical Soil Profile</h4>';
+        data.terroir.soils.forEach(layer => {
+            const div = document.createElement('div');
+            div.className = 'p-3 text-center border-t-2';
+            div.style.backgroundColor = `${layer.color}40`;
+            div.style.borderColor = layer.color;
+            div.innerHTML = `<span class="font-semibold">${layer.name}:</span> ${layer.type}`;
+            soilDiagram.appendChild(div);
+        });
+
+        document.getElementById('grapes-text').textContent = data.grapes.text;
+        document.getElementById('styles-text').innerHTML = data.styles;
+
+        createClimateChart(data.terroir.climate);
+        createGrapesChart(data.grapes.distribution);
+
+        document.querySelectorAll('.map-region').forEach(el => el.classList.remove('active'));
+        document.getElementById(regionId).classList.add('active');
+    }
+
+    function createClimateChart(climateData) {
+        const ctx = document.getElementById('climateChart').getContext('2d');
+        if (climateChart) climateChart.destroy();
+        climateChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: climateData.labels,
+                datasets: [{
+                    label: 'Precipitation (mm)',
+                    data: climateData.precip,
+                    backgroundColor: '#a0c4ff',
+                    borderColor: '#4a90e2',
+                    borderWidth: 1,
+                    yAxisID: 'y1',
+                    order: 2
+                }, {
+                    label: 'Temperature (°C)',
+                    data: climateData.temps,
+                    type: 'line',
+                    borderColor: '#E2725B',
+                    backgroundColor: '#E2725B',
+                    tension: 0.3,
+                    yAxisID: 'y',
+                    order: 1
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        type: 'linear',
+                        display: true,
+                        position: 'left',
+                        title: { display: true, text: 'Temperature (°C)' }
+                    },
+                    y1: {
+                        type: 'linear',
+                        display: true,
+                        position: 'right',
+                        grid: { drawOnChartArea: false },
+                        title: { display: true, text: 'Precipitation (mm)' }
+                    }
+                }
+            }
+        });
+    }
+
+    function createGrapesChart(grapesData) {
+        const ctx = document.getElementById('grapesChart').getContext('2d');
+        if (grapesChart) grapesChart.destroy();
+        grapesChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: grapesData.labels,
+                datasets: [{
+                    label: '% of Planting',
+                    data: grapesData.data,
+                    backgroundColor: ['#4A5D4E', '#E2725B', '#D4B483', '#a1887f', '#8d6e63'],
+                    borderColor: '#FDFBF7',
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                }
+            }
+        });
+    }
+
+    function createNationalGrapesChart() {
+        const ctx = document.getElementById('nationalGrapesChart').getContext('2d');
+        nationalGrapesChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Cabernet Sauvignon', 'Tempranillo', 'Nebbiolo', 'Merlot', 'White Grapes', 'Other'],
+                datasets: [{
+                    label: 'National Distribution',
+                    data: [25, 15, 10, 10, 20, 20],
+                    backgroundColor: ['#4A5D4E', '#E2725B', '#bf360c', '#a1887f', '#FDFBF7', '#D4B483'],
+                    borderColor: '#ccc',
+                    borderWidth: 1,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false
+            }
+        });
+    }
+
+    function populateVintages() {
+        const grid = document.getElementById('vintage-grid');
+        grid.innerHTML = '';
+        vintages.forEach(v => {
+            const div = document.createElement('div');
+            div.className = `vintage-item p-2 rounded-lg font-bold cursor-pointer transition-transform duration-200 hover:scale-110 ${ratingColors[v.rating]}`;
+            div.textContent = v.year;
+            div.dataset.year = v.year;
+            div.dataset.rating = v.rating;
+            grid.appendChild(div);
+        });
+    }
+    
+    function populateLexiconAndProducers() {
+        const lexiconList = document.getElementById('lexicon-list');
+        for (const term in lexicon) {
+            const dt = document.createElement('dt');
+            dt.className = 'font-semibold text-[#4A5D4E]';
+            dt.textContent = term;
+            const dd = document.createElement('dd');
+            dd.className = 'mb-3 text-gray-700 pl-2 border-l-2 border-gray-200';
+            dd.textContent = lexicon[term];
+            lexiconList.appendChild(dt);
+            lexiconList.appendChild(dd);
+        }
+
+        const iconicList = document.getElementById('producers-iconic');
+        producers.iconic.forEach(p => {
+            const li = document.createElement('li');
+            li.textContent = p;
+            iconicList.appendChild(li);
+        });
+        const valueList = document.getElementById('producers-value');
+        producers.value.forEach(p => {
+            const li = document.createElement('li');
+            li.textContent = p;
+            valueList.appendChild(li);
+        });
+        const risingList = document.getElementById('producers-rising');
+        producers.rising.forEach(p => {
+            const li = document.createElement('li');
+            li.textContent = p;
+            risingList.appendChild(li);
+        });
+    }
+    
+    document.querySelectorAll('.map-region').forEach(regionEl => {
+        regionEl.addEventListener('click', () => {
+            activeRegion = regionEl.dataset.region;
+            updateRegionContent(activeRegion);
+        });
+    });
+
+    document.querySelectorAll('.region-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+            document.querySelectorAll('.region-tab').forEach(t => t.classList.remove('active'));
+            tab.classList.add('active');
+            
+            document.querySelectorAll('.tab-pane').forEach(pane => pane.classList.add('hidden'));
+            document.getElementById(`${tab.dataset.tab}-content`).classList.remove('hidden');
+        });
+    });
+    
+    document.querySelectorAll('.vintage-filter').forEach(button => {
+        button.addEventListener('click', (e) => {
+            document.querySelectorAll('.vintage-filter').forEach(btn => btn.classList.remove('active'));
+            e.target.classList.add('active');
+            const filter = e.target.dataset.filter;
+            document.querySelectorAll('.vintage-item').forEach(item => {
+                if (filter === 'all' || item.dataset.rating === filter) {
+                    item.style.display = 'block';
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+        });
+    });
+
+    document.getElementById('vintage-grid').addEventListener('click', e => {
+        if (e.target.classList.contains('vintage-item')) {
+            const year = e.target.dataset.year;
+            const vintage = vintages.find(v => v.year == year);
+            if (vintage) {
+                document.getElementById('vintage-detail-title').textContent = `Vintage ${vintage.year} - ${vintage.rating}`;
+                document.getElementById('vintage-detail-text').textContent = vintage.notes;
+            }
+        }
+    });
+    
+    document.getElementById('mobile-menu-button').addEventListener('click', () => {
+        document.getElementById('mobile-menu').classList.toggle('hidden');
+    });
+
+    document.querySelectorAll('#mobile-menu a').forEach(link => {
+        link.addEventListener('click', () => {
+            document.getElementById('mobile-menu').classList.add('hidden');
+        });
+    });
+
+    updateRegionContent(activeRegion);
+    createNationalGrapesChart();
+    populateVintages();
+    populateLexiconAndProducers();
+    document.querySelector('.vintage-filter[data-filter="all"]').classList.add('active');
+});
+</script>
+</body>
+</html>
